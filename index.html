@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mini To-Do</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: system-ui, sans-serif; background: #eef2f7; margin: 0; color: #23324a; }
+        main { max-width: 520px; margin: 50px auto; padding: 24px; background: white; border-radius: 12px; }
+        h1 { margin-top: 0; }
+        form, li { display: flex; gap: 10px; align-items: center; }
+        input { min-width: 0; flex: 1; padding: 12px; border: 1px solid #b8c4d3; border-radius: 6px; font: inherit; }
+        button { background: #205d9b; color: white; border: 0; border-radius: 6px; padding: 12px; cursor: pointer; }
+        ul { list-style: none; padding: 0; }
+        li { justify-content: space-between; border-bottom: 1px solid #dce3eb; padding: 12px 0; }
+        li span { overflow-wrap: anywhere; min-width: 0; }
+        li button { background: #a63241; }
+        #error { color: #a63241; }
+        @media (max-width: 560px) { main { margin: 20px 12px; } }
+    </style>
+</head>
+<body>
+<main>
+    <h1>Mini To-Do</h1>
+    <p>A simple Python application for DevOps practice.</p>
+    <form id="form">
+        <input id="title" placeholder="Enter a task" aria-label="Task" required maxlength="100">
+        <button>Add task</button>
+    </form>
+    <p id="error" role="alert"></p>
+    <ul id="tasks"></ul>
+    <a href="/docs">API documentation</a> · <a href="/health">Health check</a>
+</main>
+<script>
+    const list = document.getElementById("tasks");
+    const title = document.getElementById("title");
+    const error = document.getElementById("error");
+
+    async function request(url, options) {
+        const response = await fetch(url, options);
+        if (!response.ok) throw new Error("Request failed: " + response.status);
+        return response.json();
+    }
+
+    async function loadTasks() {
+        const tasks = await request("/tasks");
+        list.replaceChildren();
+        if (!tasks.length) {
+            const empty = document.createElement("li");
+            empty.textContent = "No tasks yet.";
+            list.append(empty);
+        }
+        for (const task of tasks) {
+            const row = document.createElement("li");
+            const text = document.createElement("span");
+            text.textContent = task.title;
+            const remove = document.createElement("button");
+            remove.textContent = "Delete";
+            remove.addEventListener("click", async () => {
+                try {
+                    error.textContent = "";
+                    await request("/tasks/" + task.id, {method: "DELETE"});
+                    await loadTasks();
+                } catch (e) { error.textContent = e.message; }
+            });
+            row.append(text, remove);
+            list.append(row);
+        }
+    }
+
+    document.getElementById("form").addEventListener("submit", async event => {
+        event.preventDefault();
+        try {
+            error.textContent = "";
+            await request("/tasks", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({title: title.value})
+            });
+            title.value = "";
+            await loadTasks();
+        } catch (e) { error.textContent = e.message; }
+    });
+    loadTasks().catch(e => error.textContent = e.message);
+</script>
+</body>
+</html>
